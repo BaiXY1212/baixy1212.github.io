@@ -4211,5 +4211,88 @@ async function bootCloud(init){
             updateSidebar();
         }
     </script>
+<script id="academic-daily-bridge">
+(()=>{
+ if(location.origin!=='https://baixy1212.github.io'||location.pathname!=='/tracker.html')return
+ const list=document.getElementById('todo-list-container')
+ if(!list||document.getElementById('academic-today'))return
+ const base='https://xueyi-academic-application-hub.stillchurn17.chatgpt.site'
+ const box=document.createElement('div')
+ box.id='academic-today'
+ box.setAttribute('aria-label','今日学术申请');box.setAttribute('role','region');box.style.cssText='margin:16px 0;padding:16px;border:1px solid #d7e6df;border-radius:16px;background:#f5faf8;color:#29483f;font:15px/1.6 system-ui'
+ list.before(box)
+ const dateTab=document.getElementById('btn-task-tomorrow')
+ const toggleDay=()=>{box.hidden=dateTab.getAttribute('aria-selected')==='true'}
+ new MutationObserver(toggleDay).observe(dateTab,{attributes:true,attributeFilter:['aria-selected']})
+ toggleDay()
+ function el(parent,tag,text,style=''){
+  const item=document.createElement(tag);item.textContent=text;item.style.cssText=style;parent.append(item);return item
+ }
+ function button(parent,title,fn){
+  const btn=el(parent,'button',title,'padding:4px 9px;background:white;color:#266151;border:1px solid #d7e6df;border-radius:9px;cursor:pointer;font:inherit')
+  btn.type='button';btn.onclick=fn;return btn
+ }
+ function anchor(parent,name,path){
+  const a=el(parent,'a',name,'color:#216653;text-decoration:underline;overflow-wrap:anywhere')
+  a.href=base+path;a.target='_blank';a.rel='noopener noreferrer'
+ }
+ const flex='display:flex;align-items:center;gap:8px;flex-wrap:wrap;'
+ const head=el(box,'div','',flex)
+ el(head,'strong','学术申请 · 今日','flex:1;min-width:90px')
+ anchor(head,'申请总览','/')
+ let hub=null
+ const connect=button(head,'连接今日任务',()=>{
+  if(hub&&!hub.closed){hub.focus();hub.postMessage({type:'academic-connect'},base);return}
+  hub=window.open(base+'/?daily=1','_blank')
+  clear(hub?'请在申请页允许本次连接，并保持该页打开。登录后若未连接，请再点一次。':'请允许打开申请页。')
+ })
+ const status=el(box,'div','','margin:8px 0;font-size:14px')
+ status.setAttribute('role','status')
+ const body=el(box,'div','')
+ function clear(msg){status.textContent=msg;body.replaceChildren();connect.textContent='连接今日任务'}
+ function change(x,op,rev){
+  if(!hub||hub.closed)return clear('连接已断开，请重新连接。')
+  if(op==='remove'&&!confirm('从每日清单移出？申请记录会保留。'))return
+  if(op==='done'&&!confirm('仅完成待办，申请状态保持不变。若要记录发信或投递，请取消并选择「确认进度」。'))return
+  hub.postMessage({type:'academic-change',op,key:x.key,rev},base)
+  if(op==='review'){hub.focus();status.textContent='请在申请页选择完成方式，并确认实际进度。'}
+  else {
+   body.querySelectorAll('button,input').forEach(c=>c.disabled=true)
+   status.textContent='正在请求保存，请以申请页的保存结果为准。'
+   setTimeout(()=>{if(status.textContent.startsWith('正在请求')){status.textContent='未收到确认，请检查申请页，刷新后重新连接。'}},8000)
+  }
+ }
+ window.addEventListener('message',e=>{
+  if(!hub||e.origin!==base||e.source!==hub||!e.data)return
+  const d=e.data
+  if(d.type==='academic-ready')return hub.postMessage({type:'academic-connect'},base)
+  if(d.type==='academic-stop')return clear('已断开')
+  if(d.type!=='academic-list'||!Array.isArray(d.items))return
+  connect.textContent='打开申请页'
+  status.textContent=d.today+' · '+d.used+'/120 分钟 · 7 天内截止 '+d.due+' · 等待回复 '+d.waiting+(d.locked?' · 请先在申请页完成编辑或检查保存状态':'')
+  body.replaceChildren()
+  if(!d.items.length)el(body,'p','今天没有申请待办')
+  const more=document.createElement('details')
+  el(more,'summary','预算外候选 · '+d.items.filter(x=>x.reserve).length,'cursor:pointer')
+  for(const x of d.items){
+   const row=el(x.reserve?more:body,'div','',flex+'padding:10px 0;border-top:1px solid #d7e6df')
+   const check=el(row,'input','');check.type='checkbox';check.setAttribute('aria-label','仅完成 '+x.title)
+   check.onclick=event=>{event.preventDefault();change(x,'done',d.rev)}
+   const main=el(row,'div','','flex:1;min-width:140px')
+   anchor(main,x.action+' · '+x.title,'/?project='+encodeURIComponent(x.id))
+   el(main,'div',x.kind+' · '+x.minutes+' 分钟 · '+x.status+(x.date<d.today?' · 延续自 '+x.date:''),'font-size:14px')
+   button(row,'专注',()=>{
+    const title=x.kind+' · '+x.action+' · '+x.title
+    if(getRunningActivity()?.title!==title)startTaskByName(title,{activity_type:'research'})
+    document.getElementById('current-task-container').scrollIntoView({block:'center',behavior:'smooth'})
+   })
+   for(const [name,op] of [['确认进度','review'],['明天','later'],['移出','remove']])button(row,name,()=>change(x,op,d.rev))
+   row.querySelectorAll('button,input').forEach(c=>c.disabled=d.locked)
+  }
+  if(d.items.some(x=>x.reserve))body.append(more)
+ })
+ setInterval(()=>{if(hub&&hub.closed){hub=null;clear('申请页已关闭或浏览器隔离了窗口，请重新连接。')}},1500)
+})()
+</script>
 </body>
 </html>
